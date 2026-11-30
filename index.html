@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Humanity Simulator</title>
+</head>
+<body>
+    <h2>Welcome to Humanity Simulator</h2>
+    <p>In this simulator, you can explore various aspects of human life and society through agents learning.</p>
+    <p>Click the button below to start the simulation.</p>
+    
+    <div id="controls">
+        <button id="startSimulation">Start Simulation</button>
+        <input id="timeMultiplierInput" type="number" placeholder="Enter time multiplier (seconds)">
+        <input id="timeInput" type="number" placeholder="Enter time you want to skip to (seconds)">
+    </div>
+
+    <br>
+
+    <!-- Put your canvas here -->
+    <canvas id="simulationCanvas" width="800" height="600" style="border:1px solid #000000;"></canvas>
+
+    <!-- Make sure your script tag goes at the very bottom of the body -->
+    <script src="script.js"></script>
+</body>
+</html>
