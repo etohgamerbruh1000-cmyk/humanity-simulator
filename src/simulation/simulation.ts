@@ -1,24 +1,30 @@
-export interface SimulationState {
-  tickCount: number;
-  tickSpeedMultiplier: number; // (x)
-  grid: Grid;
-  agents: Agent[];
-}
-
-export const simulationState = {
-
-  tickCount: 0,
-  tickSpeedMultiplier: 1, // (x)
-  grid: {} as Grid, // Placeholder: replace with your initialized Grid
-  agents: [],
-} satisfies SimulationState;
-
 export class Simulation {
+    public tickCount: number = 0;
+    public tickSpeedMultiplier: number = 1;
+    public grid: Grid;
+    public agents: Agent[] = [];
 
-public tick() {
-    simulationState.tickCount++
-    simualtionState.agents.forEach(agent => {
-        agent.update(simulationsSTate.grid)
-    })
-}
+    private lastTickTime: number = performance.now()
+    constructor(grid: Grid) {
+        this.grid = grid;
+    }
+
+    public tick() {
+        const currentTime = performance.now()
+const deltaTime = (currentTime - this.lastTickTime) / 1000
+
+        this.lastTickTime = currentTime;
+
+
+               this.tickCount++;
+
+
+                this.agents.forEach(agent => {
+            // calculate DT
+
+            agent.update(deltaTime);
+        });
+
+ 
+    }
 }
