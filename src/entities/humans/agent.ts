@@ -10,13 +10,16 @@ export class Agent {
     public y: number
     public vx: number
     public vy: number
+    public energy: number
+    // public arousal: number
     private grid: Grid<string>
 
-    constructor(x: number, y: number, vx: number, vy: number, grid: Grid<string>) {
+    constructor(x: number, y: number, vx: number, vy: number, energy: number, grid: Grid<string>) {
         this.x = x;
         this.y = y;
         this.vx = vx;
         this.vy = vy;
+        this.energy = energy;
         this.grid = grid
     }
 
@@ -77,5 +80,4 @@ const speedMultiplier = resource && 'speedMultiplier' in resource ? resource.spe
         );
     }
 
-    
 }

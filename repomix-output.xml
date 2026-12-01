@@ -63,6 +63,14 @@ tsconfig.json
 <files>
 This section contains the contents of the repository's files.
 
+<file path="src/types.ts">
+export type AllDirections = "left" | "right" | "up" | "down";
+</file>
+
+<file path="tsconfig.json">
+
+</file>
+
 <file path="src/core/config.ts">
 export const TILE_WIDTH = 20;
 export const TILE_HEIGHT = 20;
@@ -78,17 +86,14 @@ export const TICK_INTERVAL_MS = 250;
 
 // Agent Survival Stats
 export const AGENT_STARTING_ENERGY = 100;
-export const ENERGY_DECAY_RATE = 1;
-export const AGENT_REPRODUCTION_THRESHOLD = 150;
+export const ENERGY_DECAY_RATE = 1; // tick
 
+
+export const STARTING_AGENT_FOOD_THRESHOLD = 30
+export const STARTING_AGENT_AROUSAL_THRESHOLD = 50
 // World & Resource Settings
 export const FOOD_SPAWN_RATE_TICKS = 5;
-export const FOOD_ENERGY_VALUE = 30;
-
-// Visual Colors
-export const COLOR_BACKGROUND = '#111111';
-export const COLOR_AGENT = '#ff5555';
-export const COLOR_FOOD = '#55ff55';
+export const FOOD_SPAWN_AMOUNT = 10
 
 // test
 export const TEST_MODE = false
@@ -101,18 +106,20 @@ export const NEURAL_NET_AGENTS = false
 // ===============================================
 
 import { Simulation } from "../simulation/simulation";
-import { STARTING_AGENT_COUNT, TICK_INTERVAL_MS, MAP_WIDTH, MAP_HEIGHT, TILE_WIDTH, TILE_SIZE } from "./config";
+import { STARTING_AGENT_COUNT, TICK_INTERVAL_MS, MAP_WIDTH, MAP_HEIGHT, TILE_WIDTH, TILE_SIZE, TILE_HEIGHT, AGENT_STARTING_ENERGY } from "./config";
 import { Agent } from "../entities/humans/agent";
 import { Grid } from "../world/grid";
 import { Renderer } from "../rendering/renderer";
 
-const grid = new Grid<string>(MAP_WIDTH / TILE_SIZE, MAP_WIDTH / TILE_SIZE, "grass");
+console.log("DEBUG LOG; GAME IS RUNNING #1")
+
+const grid = new Grid<string>(MAP_WIDTH / TILE_SIZE, MAP_HEIGHT / TILE_HEIGHT, "grass");
 export const sim = new Simulation(grid);
 
 for (let i = 0; i < STARTING_AGENT_COUNT; i++) {
   const startPos = randomizeAgentStartPositions();
   // Pass the randomized coordinates into your Agent constructor
-  const newAgent = new Agent(startPos.x, startPos.y, startPos.vx, startPos.vy);
+  const newAgent = new Agent(startPos.x, startPos.y, startPos.vx, startPos.vy, AGENT_STARTING_ENERGY, grid);
   sim.agents.push(newAgent);
 }
 
@@ -142,39 +149,42 @@ function randomizeAgentStartPositions(): rASPReturnContract {
         vy: 0
     };
 }
-export const renderer = new Renderer()
+export const renderer = new Renderer(grid)
 
 function RAFGameLoop() {
 
 
     renderer.renderGrid()
+    renderer.renderAgents(sim.agents)
     requestAnimationFrame(RAFGameLoop)
 }
     requestAnimationFrame(RAFGameLoop)
 </file>
 
 <file path="src/rendering/renderer.ts">
-import { sim } from "../core/main";
 import { TILE_SIZE } from "../core/config";
 import { RESOURCE_REGISTRY } from "../world/resourceRegistry";
+import { Agent } from "../entities/humans/agent";
+import { Grid } from "../world/grid";
 
 
 export class Renderer {
     private canvas: HTMLCanvasElement;
     private ctx: CanvasRenderingContext2D;
-
-    constructor() {
+private grid: Grid<string>;
+    constructor(grid: Grid<string>) {
         this.canvas = document.getElementById("simulationCanvas") as HTMLCanvasElement;
         this.ctx = this.canvas.getContext("2d")!;
+        this.grid = grid
     }
 
     renderGrid() {
         // Loop through every row and column of your grid dimensions
-        for (let y = 0; y < sim.grid.height; y++) {
-            for (let x = 0; x < sim.grid.width; x++) {
+        for (let y = 0; y < this.grid.height; y++) {
+            for (let x = 0; x < this.grid.width; x++) {
                 
                 // 1. Get the tile resource key (e.g., "grass", "stone")
-                const tileKey = sim.grid.get(x, y);
+                const tileKey = this.grid.get(x, y);
 
                 // 2. Look up its color from your registry (fallback to pink/magenta if undefined so you spot bugs easily)
                 const resource = RESOURCE_REGISTRY[tileKey as keyof typeof RESOURCE_REGISTRY];
@@ -191,7 +201,16 @@ export class Renderer {
             }
         }
     }
+
+// In src/rendering/renderer.ts
+public renderAgents(agents: Agent[]) {
+    agents.forEach(agent => {
+        this.ctx.fillStyle = "#000000";
+        this.ctx.fillRect(agent.x * TILE_SIZE, agent.y * TILE_SIZE, TILE_SIZE - 2, TILE_SIZE - 2);
+    });
 }
+
+    }
 </file>
 
 <file path="src/world/grid.ts">
@@ -240,7 +259,7 @@ interface BaseResource {
 
 interface PassableResource extends BaseResource {
     isPassable: true;
-    speedMult: number;      // Now required for passable tiles
+    speedMultiplier: number;      // Now required for passable tiles
     energyGiven?: number;
 }
 
@@ -256,7 +275,7 @@ export const RESOURCE_REGISTRY = {
         name: "Grass",
         color: "#2e8b57",
         isPassable: true,
-        speedMult: 1
+        speedMultiplier: 1
     },
 
     stone: {
@@ -269,14 +288,10 @@ export const RESOURCE_REGISTRY = {
         name: "Apple",
         color: "#e74c3c",
         isPassable: true,
-        speedMult: 1,
+        speedMultiplier: 1,
         energyGiven: 20    // Restores agent energy when harvested
     }
 } as const satisfies Record<string, Resource>;
-</file>
-
-<file path="src/types.ts">
-export type AllDirections = "left" | "right" | "up" | "down";
 </file>
 
 <file path="index.html">
@@ -310,13 +325,28 @@ export type AllDirections = "left" | "right" | "up" | "down";
 </html>
 </file>
 
-<file path="tsconfig.json">
-
+<file path="package.json">
+{
+  "name": "humanity-simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^5.4.21"
+  }
+}
 </file>
 
 <file path="src/entities/humans/agent.ts">
-import { sim } from "../../core/main";
 import { AllDirections } from "../../types";
+import { Grid } from "../../world/grid";
+import { RESOURCE_REGISTRY } from "../../world/resourceRegistry";
 
 
 
@@ -326,13 +356,17 @@ export class Agent {
     public y: number
     public vx: number
     public vy: number
+    public energy: number
+    // public arousal: number
+    private grid: Grid<string>
 
-
-    constructor(x: number, y: number, vx: number, vy: number) {
+    constructor(x: number, y: number, vx: number, vy: number, energy: number, grid: Grid<string>) {
         this.x = x;
         this.y = y;
         this.vx = vx;
         this.vy = vy;
+        this.energy = energy;
+        this.grid = grid
     }
 
     // * MAIN FUNCTION
@@ -341,9 +375,11 @@ export class Agent {
 const tileX = Math.floor(x);
     const tileY = Math.floor(y);
 
-    const tileResource = sim.grid.get(tileX, tileY)
-    const currentSpeedMult = tileResource?.speedMultiplier ?? 1;
-    return currentSpeedMult
+    const tileKey = this.grid.get(tileX, tileY)
+    const resource = RESOURCE_REGISTRY[tileKey as keyof typeof RESOURCE_REGISTRY]
+const speedMultiplier = resource && 'speedMultiplier' in resource ? resource.speedMultiplier : 1;
+    
+    return speedMultiplier;
     }
 
 
@@ -390,14 +426,16 @@ const tileX = Math.floor(x);
         );
     }
 
-    
 }
 </file>
 
 <file path="src/simulation/simulation.ts">
-import { MAP_WIDTH, TILE_SIZE } from "../core/config";
+import { FOOD_SPAWN_AMOUNT, FOOD_SPAWN_RATE_TICKS, MAP_WIDTH, TILE_HEIGHT, TILE_SIZE, TILE_WIDTH } from "../core/config";
 import { Grid } from "../world/grid";
 import { Agent } from "../entities/humans/agent";
+
+import { RESOURCE_REGISTRY } from "../world/resourceRegistry";
+
 
 export class Simulation {
     public tickCount: number = 0;
@@ -412,7 +450,13 @@ export class Simulation {
     // Constructor should accept the Grid class type
     constructor(grid: Grid<string>) {
         this.grid = grid;
-        
+
+    }
+
+    pickRandomPosition(): { randomX: number, randomY: number} {
+const randomX = Math.floor(Math.random() * TILE_WIDTH)
+const randomY = Math.floor(Math.random() * TILE_HEIGHT)
+return { randomX, randomY }
     }
 
     public tick() {
@@ -422,29 +466,47 @@ export class Simulation {
         this.lastTickTime = currentTime;
         this.tickCount++;
 
+if (this.tickCount % FOOD_SPAWN_RATE_TICKS === 0) {
+for (let _ = 0; _ < FOOD_SPAWN_AMOUNT; _++) {
+    const { randomX, randomY } = this.pickRandomPosition()
+    this.grid.set(randomX, randomY, "apple")
+    
+}
+
+}
+
         this.agents.forEach(agent => {
             // Pass deltaTime to your agent update method
+            agent.chooseADir()
+            agent.energy--
+
             agent.update(deltaTime);
-        });
+            
+
+            // 1. Convert agent float coordinates to integer grid coordinates
+    const tileX = Math.floor(agent.x);
+    const tileY = Math.floor(agent.y);
+
+// 1. Get the tile key from the grid
+const tileKey = this.grid.get(tileX, tileY);
+
+if (tileKey) {
+    // 2. Look up the tile in your registry
+    const resource = RESOURCE_REGISTRY[tileKey as keyof typeof RESOURCE_REGISTRY];
+
+    // 3. Check if this resource gives energy (meaning it's food!)
+    if (resource && 'energyGiven' in resource) {
+        agent.energy += resource.energyGiven;
+        
+        // Turn the food tile back into grass
+        this.grid.set(tileX, tileY, "grass");
     }
 }
-</file>
 
-<file path="package.json">
-{
-  "name": "humanity-simulator",
-  "private": true,
-  "version": "0.1.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
-  },
-  "devDependencies": {
-    "typescript": "^6.0.3",
-    "vite": "^5.4.21"
-  }
+
+    }
+);
+    }
 }
 </file>
 
