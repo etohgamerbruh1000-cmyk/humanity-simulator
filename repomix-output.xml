@@ -47,10 +47,13 @@ src/
   entities/
     humans/
       agent.ts
+  rendering/
+    renderer.ts
   simulation/
     simulation.ts
   world/
     grid.ts
+    resourceRegistry.ts
   types.ts
 index.html
 package.json
@@ -61,20 +64,260 @@ tsconfig.json
 This section contains the contents of the repository's files.
 
 <file path="src/core/config.ts">
-export const TILE_WIDTH = 20
-export const TILE_HEIGHT = 20
-export const TILE_SIZE = TILE_WIDTH * TILE_HEIGHT
-export const STARTING_AGENT_COUNT = 50
+export const TILE_WIDTH = 20;
+export const TILE_HEIGHT = 20;
+export const TILE_SIZE = 20;
+
 export const MAP_WIDTH = 1000;
 export const MAP_HEIGHT = 1000;
+
+export const STARTING_AGENT_COUNT = 50;
+
+// Timing & Loop Controls
+export const TICK_INTERVAL_MS = 250;
+
+// Agent Survival Stats
+export const AGENT_STARTING_ENERGY = 100;
+export const ENERGY_DECAY_RATE = 1;
+export const AGENT_REPRODUCTION_THRESHOLD = 150;
+
+// World & Resource Settings
+export const FOOD_SPAWN_RATE_TICKS = 5;
+export const FOOD_ENERGY_VALUE = 30;
+
+// Visual Colors
+export const COLOR_BACKGROUND = '#111111';
+export const COLOR_AGENT = '#ff5555';
+export const COLOR_FOOD = '#55ff55';
+
+// test
+export const TEST_MODE = false
+export const NEURAL_NET_AGENTS = false
 </file>
 
 <file path="src/core/main.ts">
+// ===============================================
+// * 1. STARTUP
+// ===============================================
+
+import { Simulation } from "../simulation/simulation";
+import { STARTING_AGENT_COUNT, TICK_INTERVAL_MS, MAP_WIDTH, MAP_HEIGHT, TILE_WIDTH, TILE_SIZE } from "./config";
+import { Agent } from "../entities/humans/agent";
+import { Grid } from "../world/grid";
+import { Renderer } from "../rendering/renderer";
+
+const grid = new Grid<string>(MAP_WIDTH / TILE_SIZE, MAP_WIDTH / TILE_SIZE, "grass");
+export const sim = new Simulation(grid);
+
+for (let i = 0; i < STARTING_AGENT_COUNT; i++) {
+  const startPos = randomizeAgentStartPositions();
+  // Pass the randomized coordinates into your Agent constructor
+  const newAgent = new Agent(startPos.x, startPos.y, startPos.vx, startPos.vy);
+  sim.agents.push(newAgent);
+}
+
+setInterval(() => {
+    sim.tick();
+    // renderer.draw(sim.getState()); // Uncomment once renderer is ready
+}, TICK_INTERVAL_MS);
+
+// ===============================================
+// * 2. CORE FUNCTIONS
+// ===============================================
+
+// Interfaces use colons (:) and don't take default values
+interface rASPReturnContract {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+}
+
+function randomizeAgentStartPositions(): rASPReturnContract {
+    return {
+        // Object literals use colons (:) instead of equals (=)
+        x: Math.floor(Math.random() * (MAP_WIDTH / TILE_WIDTH)),
+        y: Math.floor(Math.random() * (MAP_HEIGHT / TILE_WIDTH)),
+        vx: 0,
+        vy: 0
+    };
+}
+export const renderer = new Renderer()
+
+function RAFGameLoop() {
+
+
+    renderer.renderGrid()
+    requestAnimationFrame(RAFGameLoop)
+}
+    requestAnimationFrame(RAFGameLoop)
+</file>
+
+<file path="src/rendering/renderer.ts">
+import { sim } from "../core/main";
+import { TILE_SIZE } from "../core/config";
+import { RESOURCE_REGISTRY } from "../world/resourceRegistry";
+
+
+export class Renderer {
+    private canvas: HTMLCanvasElement;
+    private ctx: CanvasRenderingContext2D;
+
+    constructor() {
+        this.canvas = document.getElementById("simulationCanvas") as HTMLCanvasElement;
+        this.ctx = this.canvas.getContext("2d")!;
+    }
+
+    renderGrid() {
+        // Loop through every row and column of your grid dimensions
+        for (let y = 0; y < sim.grid.height; y++) {
+            for (let x = 0; x < sim.grid.width; x++) {
+                
+                // 1. Get the tile resource key (e.g., "grass", "stone")
+                const tileKey = sim.grid.get(x, y);
+
+                // 2. Look up its color from your registry (fallback to pink/magenta if undefined so you spot bugs easily)
+                const resource = RESOURCE_REGISTRY[tileKey as keyof typeof RESOURCE_REGISTRY];
+                const color = resource ? resource.color : "#ff00ff";
+
+                // 3. Paint the tile square on the canvas
+                this.ctx.fillStyle = color;
+                this.ctx.fillRect(
+                    x * TILE_SIZE, 
+                    y * TILE_SIZE, 
+                    TILE_SIZE, 
+                    TILE_SIZE
+                );
+            }
+        }
+    }
+}
+</file>
+
+<file path="src/world/grid.ts">
+export class Grid<T = any> {
+    public width: number;
+    public height: number;
+    public cells: T[];
+
+    constructor(width: number, height: number, initialValue: T) {
+        this.width = width;
+        this.height = height;
+        // Allocates a single contiguous block of memory for performance
+        this.cells = new Array(width * height).fill(initialValue);
+    }
+
+    // Converts 2D coordinates (x, y) into a 1D array index
+    private getIndex(x: number, y: number): number {
+        return y * this.width + x;
+    }
+
+    // Check if coordinates are inside bounds
+    public isValid(x: number, y: number): boolean {
+        return x >= 0 && x < this.width && y >= 0 && y < this.height;
+    }
+
+    // Get item at coordinates
+    public get(x: number, y: number): T | null {
+        if (!this.isValid(x, y)) return null;
+        return this.cells[this.getIndex(x, y)];
+    }
+
+    // Set item at coordinates
+    public set(x: number, y: number, value: T): void {
+        if (this.isValid(x, y)) {
+            this.cells[this.getIndex(x, y)] = value;
+        }
+    }
+}
+</file>
+
+<file path="src/world/resourceRegistry.ts">
+interface BaseResource {
+    name: string;
+    color: string;
+}
+
+interface PassableResource extends BaseResource {
+    isPassable: true;
+    speedMult: number;      // Now required for passable tiles
+    energyGiven?: number;
+}
+
+interface ImpassableResource extends BaseResource {
+    isPassable: false;
+}
+
+export type Resource = PassableResource | ImpassableResource;
+
+
+export const RESOURCE_REGISTRY = {
+    grass: {
+        name: "Grass",
+        color: "#2e8b57",
+        isPassable: true,
+        speedMult: 1
+    },
+
+    stone: {
+        name: "Stone",
+        color: "#7f8c8d",
+        isPassable: false, // Agents will collide with this and can't walk through it
+    },
+
+    apple: {
+        name: "Apple",
+        color: "#e74c3c",
+        isPassable: true,
+        speedMult: 1,
+        energyGiven: 20    // Restores agent energy when harvested
+    }
+} as const satisfies Record<string, Resource>;
+</file>
+
+<file path="src/types.ts">
+export type AllDirections = "left" | "right" | "up" | "down";
+</file>
+
+<file path="index.html">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Humanity Simulator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h2>Welcome to Humanity Simulator</h2>
+    <p>In this simulator, you can explore various aspects of human life and society through agents learning.</p>
+    <p>Click the button below to start the simulation.</p>
+    
+    <div id="controls">
+        <button id="startSimulation">Start Simulation</button>
+        <input id="timeMultiplierInput" type="number" placeholder="Enter time multiplier (seconds)">
+        <input id="timeInput" type="number" placeholder="Enter time you want to skip to (seconds)">
+    </div>
+
+    <br>
+
+    <canvas id="simulationCanvas" width="800" height="600" style="border:1px solid #000000;"></canvas>
+
+
+    <script type="module" src="src/core/main.ts" defer></script>
+    
+</body>
+</html>
+</file>
+
+<file path="tsconfig.json">
 
 </file>
 
 <file path="src/entities/humans/agent.ts">
-import { AllDirections } from "./types.ts"
+import { sim } from "../../core/main";
+import { AllDirections } from "../../types";
+
 
 
 
@@ -84,6 +327,7 @@ export class Agent {
     public vx: number
     public vy: number
 
+
     constructor(x: number, y: number, vx: number, vy: number) {
         this.x = x;
         this.y = y;
@@ -91,25 +335,34 @@ export class Agent {
         this.vy = vy;
     }
 
+    // * MAIN FUNCTION
+
+    getSpeedMultiplierAt(x: number, y: number): number {
+const tileX = Math.floor(x);
+    const tileY = Math.floor(y);
+
+    const tileResource = sim.grid.get(tileX, tileY)
+    const currentSpeedMult = tileResource?.speedMultiplier ?? 1;
+    return currentSpeedMult
+    }
+
+
     update(deltaTime: number) {
-this.x += this.vx * deltaTime
-this.y += this.vy * deltaTime
-
+        this.x += this.vx * deltaTime * this.getSpeedMultiplierAt(this.x, this.y)
+        this.y += this.vy * deltaTime * this.getSpeedMultiplierAt(this.x, this.y)
     }
 
-chooseADir(direction?: AllDirections) {
- if (direction) {
-    if (direction === "up") {
-        this.vx = 0; this.vy = -1; // Up
-    } else if (direction === "down") {
-        this.vx = 0; this.vy = 1;  // Down
-    } else if (direction === "left") {
-        this.vx = -1; this.vy = 0; // Left
-    } else if (direction === "right") {
-        this.vx = 1; this.vy = 0;  // Right
-    }
-}
-
+    chooseADir(direction?: AllDirections) {
+        if (direction) {
+            if (direction === "up") {
+                this.vx = 0; this.vy = -1; // Up
+            } else if (direction === "down") {
+                this.vx = 0; this.vy = 1;  // Down
+            } else if (direction === "left") {
+                this.vx = -1; this.vy = 0; // Left
+            } else if (direction === "right") {
+                this.vx = 1; this.vy = 0;  // Right
+            }
         } else {
             // Generates 0, 1, 2, or 3 safely
             const roll = Math.floor(Math.random() * 4);
@@ -125,80 +378,74 @@ chooseADir(direction?: AllDirections) {
             }
         }
     }
+
+// Checks if this agent's box overlaps with another target box (like an obstacle, food, or another agent)
+    checkCollision(targetX: number, targetY: number, targetSize: number = 1, agentSize: number = 1): boolean {
+        // AABB box overlap formula
+        return (
+            this.x < targetX + targetSize &&
+            this.x + agentSize > targetX &&
+            this.y < targetY + targetSize &&
+            this.y + agentSize > targetY
+        );
+    }
+
+    
 }
 </file>
 
 <file path="src/simulation/simulation.ts">
-export interface SimulationState {
-  tickCount: number;
-  tickSpeedMultiplier: number; // (x)
-  grid: Grid;
-  agents: Agent[];
-}
-
-export const simulationState = {
-
-  tickCount: 0,
-  tickSpeedMultiplier: 1, // (x)
-  grid: {} as Grid, // Placeholder: replace with your initialized Grid
-  agents: [],
-} satisfies SimulationState;
+import { MAP_WIDTH, TILE_SIZE } from "../core/config";
+import { Grid } from "../world/grid";
+import { Agent } from "../entities/humans/agent";
 
 export class Simulation {
-
-public tick() {
-    simulationState.tickCount++
-    simualtionState.agents.forEach(agent => {
-        agent.update(simulationsSTate.grid)
-    })
-}
-}
-</file>
-
-<file path="src/world/grid.ts">
-
-</file>
-
-<file path="src/types.ts">
-export type AllDirections = "left" | "right" | "up" | "down";
-</file>
-
-<file path="index.html">
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Humanity Simulator</title>
-</head>
-<body>
-    <h2>Welcome to Humanity Simulator</h2>
-    <p>In this simulator, you can explore various aspects of human life and society through agents learning.</p>
-    <p>Click the button below to start the simulation.</p>
+    public tickCount: number = 0;
+    public tickSpeedMultiplier: number = 1;
     
-    <div id="controls">
-        <button id="startSimulation">Start Simulation</button>
-        <input id="timeMultiplierInput" type="number" placeholder="Enter time multiplier (seconds)">
-        <input id="timeInput" type="number" placeholder="Enter time you want to skip to (seconds)">
-    </div>
+    // Type this as your Grid class instance, using numbers (or resource IDs)
+    public grid: Grid<string>;
+    public agents: Agent[] = [];
 
-    <br>
+    private lastTickTime: number = performance.now();
 
-    <!-- Put your canvas here -->
-    <canvas id="simulationCanvas" width="800" height="600" style="border:1px solid #000000;"></canvas>
+    // Constructor should accept the Grid class type
+    constructor(grid: Grid<string>) {
+        this.grid = grid;
+        
+    }
 
-    <!-- Make sure your script tag goes at the very bottom of the body -->
-    <script src="script.js"></script>
-</body>
-</html>
+    public tick() {
+        const currentTime = performance.now();
+        const deltaTime = (currentTime - this.lastTickTime) / 1000;
+
+        this.lastTickTime = currentTime;
+        this.tickCount++;
+
+        this.agents.forEach(agent => {
+            // Pass deltaTime to your agent update method
+            agent.update(deltaTime);
+        });
+    }
+}
 </file>
 
 <file path="package.json">
-
-</file>
-
-<file path="tsconfig.json">
-
+{
+  "name": "humanity-simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^5.4.21"
+  }
+}
 </file>
 
 </files>

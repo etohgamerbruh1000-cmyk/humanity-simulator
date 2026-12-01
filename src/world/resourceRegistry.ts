@@ -1,16 +1,27 @@
-export interface Resource {
+interface BaseResource {
     name: string;
-    color: string;          // What color it paints on the canvas
-    isPassable: boolean;    // Can agents walk through it, or is it a wall/obstacle?
-    speedMult?: number // Only needed if its passable
-    energyGiven?: number;   // Optional: only needed if agents can eat it (like food)
+    color: string;
 }
+
+interface PassableResource extends BaseResource {
+    isPassable: true;
+    speedMultiplier: number;      // Now required for passable tiles
+    energyGiven?: number;
+}
+
+interface ImpassableResource extends BaseResource {
+    isPassable: false;
+}
+
+export type Resource = PassableResource | ImpassableResource;
+
 
 export const RESOURCE_REGISTRY = {
     grass: {
         name: "Grass",
         color: "#2e8b57",
         isPassable: true,
+        speedMultiplier: 1
     },
 
     stone: {
@@ -23,6 +34,7 @@ export const RESOURCE_REGISTRY = {
         name: "Apple",
         color: "#e74c3c",
         isPassable: true,
+        speedMultiplier: 1,
         energyGiven: 20    // Restores agent energy when harvested
     }
 } as const satisfies Record<string, Resource>;

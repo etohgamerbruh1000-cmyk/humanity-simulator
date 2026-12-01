@@ -1,4 +1,6 @@
 import { AllDirections } from "../../types";
+import { Grid } from "../../world/grid";
+import { RESOURCE_REGISTRY } from "../../world/resourceRegistry";
 
 
 
@@ -8,13 +10,14 @@ export class Agent {
     public y: number
     public vx: number
     public vy: number
+    private grid: Grid<string>
 
-
-    constructor(x: number, y: number, vx: number, vy: number) {
+    constructor(x: number, y: number, vx: number, vy: number, grid: Grid<string>) {
         this.x = x;
         this.y = y;
         this.vx = vx;
         this.vy = vy;
+        this.grid = grid
     }
 
     // * MAIN FUNCTION
@@ -23,9 +26,11 @@ export class Agent {
 const tileX = Math.floor(x);
     const tileY = Math.floor(y);
 
-    const tileResource = this.grid.get(tileX, tileY)
-    const currentSpeedMult =  tileResource?.speedMultiplier ?? 1;
-    return currentSpeedMult
+    const tileKey = this.grid.get(tileX, tileY)
+    const resource = RESOURCE_REGISTRY[tileKey as keyof typeof RESOURCE_REGISTRY]
+const speedMultiplier = resource && 'speedMultiplier' in resource ? resource.speedMultiplier : 1;
+    
+    return speedMultiplier;
     }
 
 

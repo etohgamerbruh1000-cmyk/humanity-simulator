@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Humanity Simulator</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <h2>Welcome to Humanity Simulator</h2>
@@ -18,10 +19,10 @@
 
     <br>
 
-    <!-- Put your canvas here -->
     <canvas id="simulationCanvas" width="800" height="600" style="border:1px solid #000000;"></canvas>
 
-    <!-- Make sure your script tag goes at the very bottom of the body -->
-    <script src="script.js"></script>
+
+    <script type="module" src="src/core/main.ts" defer></script>
+    
 </body>
 </html>
